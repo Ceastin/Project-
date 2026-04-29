@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Animal Detector</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            position: relative;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        video {
+            display: block;
+            width: 640px;
+            height: 480px;
+            background-color: #000;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 640px;
+            height: 480px;
+        }
+        #status {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background-color: #333;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Live Animal Detector 🐾</h2>
+    <p>Point your camera at an animal. Runs entirely in your browser.</p>
+    
+    <div id="status">Loading Model... Please wait.</div>
+
+    <div class="container">
+        <video id="webcam" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <script>
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const statusDiv = document.getElementById('status');
+
+        // The COCO-SSD model can detect these specific animals
+        const animalClasses = [
+            'bird', 'cat', 'dog', 'horse', 'sheep', 
+            'cow', 'elephant', 'bear', 'zebra', 'giraffe'
+        ];
+
+        // 1. Setup the Webcam
+        async function setupWebcam() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 },
+                    audio: false
+                });
+                video.srcObject = stream;
+                
+                return new Promise((resolve) => {
+                    video.onloadedmetadata = () => {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        resolve(video);
+                    };
+                });
+            } catch (error) {
+                statusDiv.innerText = "Error: Cannot access webcam.";
+                statusDiv.style.backgroundColor = "#ff4444";
+                console.error(error);
+            }
+        }
+
+        // 2. Load Model and Predict
+        async function main() {
+            await setupWebcam();
+            
+            // Load the model
+            const model = await cocoSsd.load();
+            statusDiv.innerText = "Model Loaded! Searching for animals...";
+            statusDiv.style.backgroundColor = "#00C851";
+
+            // Prediction loop
+            setInterval(async () => {
+                if (video.readyState === 4) { // Ensure video has data
+                    // Detect objects in the video frame
+                    const predictions = await model.detect(video);
+                    
+                    // Clear previous drawings
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Filter and draw only animals
+                    predictions.forEach(prediction => {
+                        if (animalClasses.includes(prediction.class)) {
+                            const [x, y, width, height] = prediction.bbox;
+                            const label = `${prediction.class} (${Math.round(prediction.score * 100)}%)`;
+
+                            // Draw Box
+                            ctx.strokeStyle = '#00C851';
+                            ctx.lineWidth = 4;
+                            ctx.strokeRect(x, y, width, height);
+
+                            // Draw Label Background
+                            ctx.fillStyle = '#00C851';
+                            ctx.fillRect(x, y - 25, ctx.measureText(label).width + 20, 25);
+
+                            // Draw Label Text
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.font = '18px Arial';
+                            ctx.fillText(label, x + 5, y - 7);
+                        }
+                    });
+                }
+            }, 100); // Run every 100ms (10 frames per second)
+        }
+
+        // Start the application
+        main();
+    </script>
+</body>
+</html>
