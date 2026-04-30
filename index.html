@@ -3,141 +3,279 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Animal Detector</title>
+    <title>Animal Detector - Windows Kernel</title>
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
     <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
     <style>
         body {
-            font-family: system-ui, -apple-system, sans-serif;
-            background-color: #121212;
-            color: #ffffff;
+            background-color: #008080; /* Classic Windows Teal Desktop */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             display: flex;
-            flex-direction: column;
+            justify-content: center;
             align-items: center;
+            height: 100vh;
             margin: 0;
-            padding: 20px;
-        }
-        .container {
-            position: relative;
-            margin-top: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            border-radius: 10px;
             overflow: hidden;
         }
-        video {
-            display: block;
-            width: 640px;
-            height: 480px;
-            background-color: #000;
+
+        /* Window UI Styling */
+        .window {
+            background-color: #c0c0c0;
+            border: 2px solid #ffffff;
+            border-right-color: #000000;
+            border-bottom-color: #000000;
+            width: 700px;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
         }
+
+        .title-bar {
+            background: linear-gradient(90deg, #000080, #1084d0);
+            color: white;
+            padding: 3px 5px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+
+        .title-bar-controls {
+            display: flex;
+            gap: 2px;
+        }
+
+        .title-bar-controls div {
+            background-color: #c0c0c0;
+            color: black;
+            border: 1px solid #fff;
+            border-right-color: #000;
+            border-bottom-color: #000;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 10px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .toolbar {
+            padding: 8px;
+            border-bottom: 2px solid #808080;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        button, input[type="file"] {
+            font-family: inherit;
+            font-size: 13px;
+        }
+
+        button {
+            background-color: #c0c0c0;
+            border: 2px solid #ffffff;
+            border-right-color: #000000;
+            border-bottom-color: #000000;
+            padding: 4px 12px;
+            cursor: pointer;
+        }
+
+        button:active {
+            border: 2px solid #000000;
+            border-right-color: #ffffff;
+            border-bottom-color: #ffffff;
+        }
+
+        /* Kernel Terminal Logs */
+        #kernel-terminal {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            height: 100px;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 12px;
+            border-top: 2px solid #000;
+            border-left: 2px solid #000;
+            border-right: 2px solid #fff;
+            border-bottom: 2px solid #fff;
+            margin: 8px;
+        }
+
+        /* Video Area */
+        .video-container {
+            position: relative;
+            background-color: #000;
+            margin: 0 8px 8px 8px;
+            border: 2px solid #808080;
+            border-right-color: #fff;
+            border-bottom-color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 400px;
+            overflow: hidden;
+        }
+
+        video {
+            max-width: 100%;
+            max-height: 480px;
+            display: block;
+        }
+
         canvas {
             position: absolute;
             top: 0;
-            left: 0;
-            width: 640px;
-            height: 480px;
-        }
-        #status {
-            margin-top: 15px;
-            padding: 10px 20px;
-            background-color: #333;
-            border-radius: 5px;
-            font-weight: bold;
+            left: 50%;
+            transform: translateX(-50%);
+            pointer-events: none;
         }
     </style>
 </head>
 <body>
 
-    <h2>Live Animal Detector 🐾</h2>
-    <p>Point your camera at an animal. Runs entirely in your browser.</p>
-    
-    <div id="status">Loading Model... Please wait.</div>
+    <div class="window">
+        <div class="title-bar">
+            <span>C:\Windows\System32\AnimalDetector.exe</span>
+            <div class="title-bar-controls">
+                <div>_</div>
+                <div>□</div>
+                <div>X</div>
+            </div>
+        </div>
 
-    <div class="container">
-        <video id="webcam" autoplay playsinline muted></video>
-        <canvas id="canvas"></canvas>
+        <div class="toolbar">
+            <button id="webcamBtn">Start Webcam</button>
+            <span>OR</span>
+            <input type="file" id="videoUpload" accept="video/*">
+        </div>
+
+        <div id="kernel-terminal">
+            Microsoft Windows [Version 10.0.19045]<br>
+            (c) Microsoft Corporation. All rights reserved.<br><br>
+            C:\Kernel> INIT_SYSTEM_START<br>
+        </div>
+
+        <div class="video-container">
+            <video id="mediaVideo" autoplay playsinline muted loop></video>
+            <canvas id="detectionCanvas"></canvas>
+        </div>
     </div>
 
     <script>
-        const video = document.getElementById('webcam');
-        const canvas = document.getElementById('canvas');
+        const video = document.getElementById('mediaVideo');
+        const canvas = document.getElementById('detectionCanvas');
         const ctx = canvas.getContext('2d');
-        const statusDiv = document.getElementById('status');
+        const terminal = document.getElementById('kernel-terminal');
+        const webcamBtn = document.getElementById('webcamBtn');
+        const videoUpload = document.getElementById('videoUpload');
 
-        // The COCO-SSD model can detect these specific animals
+        let model = null;
+        let detectionInterval = null;
+
         const animalClasses = [
             'bird', 'cat', 'dog', 'horse', 'sheep', 
             'cow', 'elephant', 'bear', 'zebra', 'giraffe'
         ];
 
-        // 1. Setup the Webcam
-        async function setupWebcam() {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: 640, height: 480 },
-                    audio: false
-                });
-                video.srcObject = stream;
-                
-                return new Promise((resolve) => {
-                    video.onloadedmetadata = () => {
-                        canvas.width = video.videoWidth;
-                        canvas.height = video.videoHeight;
-                        resolve(video);
-                    };
-                });
-            } catch (error) {
-                statusDiv.innerText = "Error: Cannot access webcam.";
-                statusDiv.style.backgroundColor = "#ff4444";
-                console.error(error);
-            }
+        // Terminal logging function
+        function logKernel(msg) {
+            terminal.innerHTML += `C:\\Kernel> ${msg}<br>`;
+            terminal.scrollTop = terminal.scrollHeight;
         }
 
-        // 2. Load Model and Predict
-        async function main() {
-            await setupWebcam();
-            
-            // Load the model
-            const model = await cocoSsd.load();
-            statusDiv.innerText = "Model Loaded! Searching for animals...";
-            statusDiv.style.backgroundColor = "#00C851";
+        // Adjust canvas to match video dimensions
+        video.addEventListener('loadeddata', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            // Scale canvas via CSS to match the scaled video element
+            const scale = video.clientWidth / video.videoWidth;
+            canvas.style.width = `${video.videoWidth * scale}px`;
+            canvas.style.height = `${video.videoHeight * scale}px`;
+        });
 
-            // Prediction loop
-            setInterval(async () => {
-                if (video.readyState === 4) { // Ensure video has data
-                    // Detect objects in the video frame
+        // Initialize AI Model
+        async function loadModel() {
+            logKernel("LOADING_TENSORFLOW_CORE...");
+            logKernel("FETCHING_COCO_SSD_WEIGHTS...");
+            model = await cocoSsd.load();
+            logKernel("MODEL_LOADED. STATUS: READY.");
+            logKernel("WAITING_FOR_MEDIA_INPUT...");
+        }
+
+        // Start Webcam
+        webcamBtn.addEventListener('click', async () => {
+            logKernel("REQUESTING_WEBCAM_ACCESS...");
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                video.srcObject = stream;
+                logKernel("WEBCAM_CONNECTED. STARTING_DETECTION_LOOP...");
+                startDetection();
+            } catch (err) {
+                logKernel(`ERROR: ${err.message}`);
+            }
+        });
+
+        // Upload Video File
+        videoUpload.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                logKernel(`UPLOADING_FILE: ${file.name}...`);
+                const fileURL = URL.createObjectURL(file);
+                
+                // Disconnect webcam stream if it exists
+                if (video.srcObject) {
+                    const tracks = video.srcObject.getTracks();
+                    tracks.forEach(track => track.stop());
+                    video.srcObject = null;
+                }
+
+                video.src = fileURL;
+                logKernel("FILE_LOADED. STARTING_DETECTION_LOOP...");
+                startDetection();
+            }
+        });
+
+        // Main Detection Logic
+        function startDetection() {
+            if (detectionInterval) clearInterval(detectionInterval);
+
+            detectionInterval = setInterval(async () => {
+                if (video.readyState >= 2 && model) {
                     const predictions = await model.detect(video);
-                    
-                    // Clear previous drawings
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
                     
-                    // Filter and draw only animals
                     predictions.forEach(prediction => {
                         if (animalClasses.includes(prediction.class)) {
                             const [x, y, width, height] = prediction.bbox;
-                            const label = `${prediction.class} (${Math.round(prediction.score * 100)}%)`;
+                            const confidence = Math.round(prediction.score * 100);
+                            const label = `${prediction.class.toUpperCase()} [SYS_CONFIDENCE: ${confidence}%]`;
 
-                            // Draw Box
-                            ctx.strokeStyle = '#00C851';
-                            ctx.lineWidth = 4;
+                            // Retro Box Styling
+                            ctx.strokeStyle = '#00ff00';
+                            ctx.lineWidth = 3;
                             ctx.strokeRect(x, y, width, height);
 
-                            // Draw Label Background
-                            ctx.fillStyle = '#00C851';
-                            ctx.fillRect(x, y - 25, ctx.measureText(label).width + 20, 25);
+                            // Background for text
+                            ctx.fillStyle = '#000000';
+                            ctx.fillRect(x, y - 22, ctx.measureText(label).width + 10, 22);
 
-                            // Draw Label Text
-                            ctx.fillStyle = '#FFFFFF';
-                            ctx.font = '18px Arial';
-                            ctx.fillText(label, x + 5, y - 7);
+                            // Text
+                            ctx.fillStyle = '#00ff00';
+                            ctx.font = '14px Courier New';
+                            ctx.fillText(label, x + 5, y - 6);
                         }
                     });
                 }
-            }, 100); // Run every 100ms (10 frames per second)
+            }, 100); // 10 FPS detection rate to save system resources
         }
 
-        // Start the application
-        main();
+        // Boot Sequence
+        loadModel();
     </script>
 </body>
 </html>
